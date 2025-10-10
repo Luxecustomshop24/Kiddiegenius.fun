@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Dan & Drew — Pong Light</title>
+<style>
+  :root{
+    --bg1:#071726;
+    --bg2:#0f3a5b;
+    --accent1:#ffd166;
+    --accent2:#06d6a0;
+    --muted:rgba(255,255,255,0.12);
+    --glass:rgba(255,255,255,0.06);
+    --font: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  html,body{height:100%;margin:0;font-family:var(--font);-webkit-font-smoothing:antialiased;}
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: linear-gradient(180deg,var(--bg1), var(--bg2));
+    color:#fff;
+  }
+  .container{
+    width:920px;
+    max-width:96vw;
+    height:560px;
+    max-height:90vh;
+    display:grid;
+    grid-template-columns:1fr;
+    place-items:center;
+    position:relative;
+    padding:18px;
+    box-sizing:border-box;
+    border-radius:14px;
+    box-shadow: 0 8px 40px rgba(2,6,23,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    overflow:hidden;
+  }
+
+  header.topbar{
+    position:absolute;
+    top:18px;
+    left:18px;
+    right:18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+  }
+  .title{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    font-weight:700;
+    letter-spacing:0.6px;
+    font-size:18px;
+  }
+  .badge{
+    display:inline-grid;
+    place-items:center;
+    width:46px;height:46px;border-radius:10px;
+    background: linear-gradient(135deg,var(--accent1), #ff7b00);
+    color:#052;
+    font-weight:800;
+    box-shadow: 0 6px 18px rgba(255,133,42,0.14);
+    transform:rotate(-8deg);
+  }
+  .controls{
+    display:flex;
+    gap:10px;
+    align-items:center;
+  }
+  button.btn{
+    background:var(--glass);
+    border:1px solid rgba(255,255,255,0.06);
+    color: #fff;
+    padding:8px 12px;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:600;
+    backdrop-filter: blur(4px);
+  }
+  button.btn:hover{transform:translateY(-2px)}
+  .scoreboard{
+    position:absolute;
+    top:18px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    gap:18px;
+    align-items:center;
+    font-weight:700;
+    color: rgba(255,255,255,0.9);
+    font-size:20px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    padding:6px 12px;
+    border-radius:12px;
+    border:1px solid rgba(255,255,255,0.04);
+  }
+
+  canvas{
+    width: 100%;
+    height: calc(100% - 90px);
+    border-radius: 12px;
+    display:block;
+    background: radial-gradient(1200px 400px at 50% 20%, rgba(255,255,255,0.02), transparent 5%),
+                linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.0));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.02), 0 16px 40px rgba(0,0,0,0.6);
+  }
+
+  .instructions{
+    position:absolute;
+    bottom:18px;
+    left:18px;
+    right:18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    color: rgba(255,255,255,0.8);
+    font-size:13px;
+    gap:12px;
+  }
+
+  .hint{
+    background: rgba(0,0,0,0.18);
+    padding:8px 10px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.04);
+  }
+
+  .overlay{
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    pointer-events:none;
+  }
+  .center-card{
+    pointer-events:auto;
+    background: linear-gradient(180deg, rgba(7,21,38,0.9), rgba(3,10,16,0.75));
+    border-radius:14px;
+    padding:18px 22px;
+    text-align:center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    border:1px solid rgba(255,255,255,0.04);
+    max-width:620px;
+  }
+  .center-card h2{margin:0 0 6px 0;font-size:24px}
+  .center-card p{margin:0 0 12px 0;color:rgba(255,255,255,0.8)}
+  .small{
+    font-size:13px;color:rgba(255,255,255,0.75)
+  }
+
+  /* mobile-friendly touch zones */
+  .touch-zones{
+    position:absolute; inset:0; display:none;
+  }
+  @media (max-width:720px){
+    .container{height:86vh;padding:10px}
+    .touch-zones{display:block}
+    .title{font-size:16px}
+    .scoreboard{font-size:16px; top:12px}
+  }
+</style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="Dan and Drew Pong Game">
+    <header class="topbar">
+      <div class="title">
+        <div class="badge">D&D</div>
+        <div>
+          Dan & Drew
+          <div style="font-size:12px;color:rgba(255,255,255,0.6);font-weight:600">Two-player pong light</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="startBtn" class="btn">Start</button>
+        <button id="resetBtn" class="btn">Reset</button>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(255,255,255,0.8)">
+          Win to:
+          <select id="winTo" class="btn" style="padding:6px 8px">
+            <option>3</option>
+            <option selected>7</option>
+            <option>11</option>
+            <option>15</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <div class="scoreboard" aria-hidden="false">
+      <div id="scoreLeft">Dan 0</div>
+      <div id="scoreRight">Drew 0</div>
+    </div>
+
+    <canvas id="gameCanvas" width="900" height="480"></canvas>
+
+    <div class="overlay" id="overlay">
+      <div class="center-card" id="centerCard">
+        <h2>Dan & Drew</h2>
+        <p class="small">Press <strong>Start</strong> (or press Space) to play. Use <strong>W/S</strong> for Dan (left), and <strong>↑/↓</strong> for Drew (right). First to the score wins!</p>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:8px">
+          <button id="overlayStart" class="btn">Start Game</button>
+          <button id="overlayQuick" class="btn">Quick 3-point</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="instructions">
+      <div class="hint">Controls: W/S (left) • ↑/↓ (right) • Space = pause</div>
+      <div class="hint">Touch: tap top/bottom halves of either side to move</div>
+      <div class="hint">Sound: on by default (toggle with 'S' key)</div>
+    </div>
+
+    <!-- Touch zones for mobile: left and right split into top/bottom halves -->
+    <div class="touch-zones" id="touchZones" aria-hidden="true"></div>
+  </div>
+
+<script>
+/* Dan & Drew — Pong light
+   Single-file: HTML + CSS + JS
+   - Two-player keyboard controls (W/S and ArrowUp/ArrowDown)
+   - Touch support: tap top/bottom halves of each side
+   - Pause/start/reset, configurable "win to" score
+   - Simple sound effects (toggle 'S')
+*/
+
+// Canvas setup
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: true });
+let W = canvas.width, H = canvas.height;
+function resizeCanvasToDisplay() {
+  // keep the internal drawing resolution constant (we already set width/height),
+  // but we scale CSS size automatically via CSS. To adapt if you want high-DPI,
+  // we could scale here — but current setup is fine cross-device.
+}
+resizeCanvasToDisplay();
+
+// Game variables
+const paddleWidth = 14;
+const paddleHeight = 96;
+const paddleRadius = 8;
+const ballRadius = 10;
+const centerLineWidth = 4;
+const netDash = 18;
+
+let left = {
+  x: 32,
+  y: H/2 - paddleHeight/2,
+  vy: 0,
+  score: 0,
+  name: 'Dan'
+};
+let right = {
+  x: W - 32 - paddleWidth,
+  y: H/2 - paddleHeight/2,
+  vy: 0,
+  score: 0,
+  name: 'Drew'
+};
+let ball = {
+  x: W/2,
+  y: H/2,
+  vx: 0,
+  vy: 0,
+  speed: 6
+};
+
+let playing = false;
+let paused = false;
+let soundOn = true;
+let winTo = parseInt(document.getElementById('winTo').value,10);
+let winner = null;
+
+// Controls
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  // Prevent scrolling on arrows
+  if (['arrowup','arrowdown',' '].includes(e.key.toLowerCase())) e.preventDefault();
+  if (e.key === ' ') togglePause();
+  if (e.key.toLowerCase() === 's') {
+    soundOn = !soundOn; showToast('Sound ' + (soundOn ? 'On' : 'Off'));
+  }
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+// Buttons
+const startBtn = document.getElementById('startBtn');
+const resetBtn = document.getElementById('resetBtn');
+const overlay = document.getElementById('overlay');
+const centerCard = document.getElementById('centerCard');
+const overlayStart = document.getElementById('overlayStart');
+const overlayQuick = document.getElementById('overlayQuick');
+const scoreLeftEl = document.getElementById('scoreLeft');
+const scoreRightEl = document.getElementById('scoreRight');
+const winToSelect = document.getElementById('winTo');
+startBtn.addEventListener('click', startGame);
+overlayStart.addEventListener('click', startGame);
+overlayQuick.addEventListener('click', ()=>{ winToSelect.value = '3'; startGame(); });
+resetBtn.addEventListener('click', resetGame);
+winToSelect.addEventListener('change', ()=>{ winTo = parseInt(winToSelect.value,10); });
+
+// Sounds: simple WebAudio beeps
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function beep(freq=440, duration=0.06, vol=0.12, type='sine') {
+  if (!soundOn) return;
+  if (!AudioCtx) return;
+  if (!audioCtx) audioCtx = new AudioCtx();
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.value = vol;
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+  o.stop(audioCtx.currentTime + duration + 0.02);
+}
+
+// Toast message
+let toastTimeout;
+function showToast(msg) {
+  clearTimeout(toastTimeout);
+  const t = document.createElement('div');
+  t.textContent = msg;
+  Object.assign(t.style, {
+    position:'absolute',left:'50%',transform:'translateX(-50%)',bottom:'22px',
+    background:'rgba(0,0,0,0.5)',color:'#fff',padding:'8px 12px',borderRadius:'10px',
+    zIndex:9999
+  });
+  document.body.appendChild(t);
+  toastTimeout = setTimeout(()=>{ t.remove(); }, 1000);
+}
+
+// Game logic
+function resetBall(angleRight = Math.random() > 0.5) {
+  ball.x = W/2;
+  ball.y = H/2;
+  ball.speed = 6 + Math.random()*1.8;
+  // Start at random angle but not too shallow
+  const ang = (Math.random()*0.8 + 0.2) * (Math.PI/4); // 12-45 degrees
+  ball.vx = (angleRight ? 1 : -1) * ball.speed * Math.cos(ang);
+  ball.vy = (Math.random()>0.5?1:-1) * ball.speed * Math.sin(ang);
+}
+
+function resetGame() {
+  left.score = 0; right.score = 0;
+  left.y = H/2 - paddleHeight/2;
+  right.y = H/2 - paddleHeight/2;
+  updateScoreUI();
+  playing = false;
+  paused = false;
+  winner = null;
+  showOverlay();
+  resetBall(true);
+}
+
+function startGame() {
+  if (!playing) {
+    // If first start, choose random initial direction
+    resetBall(Math.random() > 0.5);
+    playing = true;
+    paused = false;
+    hideOverlay();
+    startBtn.textContent = 'Pause';
+  } else {
+    togglePause();
+  }
+}
+
+function togglePause() {
+  if (!playing) return startGame();
+  paused = !paused;
+  startBtn.textContent = paused ? 'Resume' : 'Pause';
+  if (!paused) hideOverlay();
+  else showOverlay('Paused');
+}
+
+// Update score UI
+function updateScoreUI() {
+  scoreLeftEl.textContent = `${left.name} ${left.score}`;
+  scoreRightEl.textContent = `${right.name} ${right.score}`;
+}
+
+// Simple collision detection between ball and paddle rectangle
+function rectCircleCollide(px, py, pw, ph, cx, cy, r) {
+  // find closest point on rectangle to circle center
+  const closestX = Math.max(px, Math.min(cx, px + pw));
+  const closestY = Math.max(py, Math.min(cy, py + ph));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return (dx*dx + dy*dy) <= (r*r);
+}
+
+// Game update
+function update(dt) {
+  if (!playing || paused || winner) return;
+
+  // Paddle controls (keyboard)
+  const speed = 6.5;
+  // left: w/s
+  if (keys['w']) left.vy = -speed;
+  else if (keys['s']) left.vy = speed;
+  else left.vy = 0;
+  // right: arrow up/down
+  if (keys['arrowup']) right.vy = -speed;
+  else if (keys['arrowdown']) right.vy = speed;
+  else right.vy = 0;
+
+  // Update paddle positions
+  left.y += left.vy;
+  right.y += right.vy;
+  // clamp
+  left.y = Math.max(6, Math.min(H - paddleHeight - 6, left.y));
+  right.y = Math.max(6, Math.min(H - paddleHeight - 6, right.y));
+
+  // Move ball
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+
+  // Top/bottom bounce
+  if (ball.y - ballRadius <= 0) {
+    ball.y = ballRadius;
+    ball.vy *= -1;
+    beep(520, 0.04, 0.08);
+  } else if (ball.y + ballRadius >= H) {
+    ball.y = H - ballRadius;
+    ball.vy *= -1;
+    beep(520, 0.04, 0.08);
+  }
+
+  // Left paddle collision
+  if (rectCircleCollide(left.x, left.y, paddleWidth, paddleHeight, ball.x, ball.y, ballRadius)) {
+    // push ball back
+    ball.x = left.x + paddleWidth + ballRadius + 0.5;
+    // reflect vx and tweak vy based on where it hit the paddle
+    const relativeY = (ball.y - (left.y + paddleHeight/2)) / (paddleHeight/2); // -1 .. 1
+    const maxBounce = Math.PI / 3; // 60 deg
+    const angle = relativeY * maxBounce;
+    const dir = 1; // to right
+    ball.speed = Math.min(13, ball.speed + 0.35); // speed up slightly
+    ball.vx = dir * ball.speed * Math.cos(angle);
+    ball.vy = ball.speed * Math.sin(angle);
+    // small nudge so it doesn't stick
+    beep(880, 0.03, 0.10, 'square');
+  }
+
+  // Right paddle collision
+  if (rectCircleCollide(right.x, right.y, paddleWidth, paddleHeight, ball.x, ball.y, ballRadius)) {
+    ball.x = right.x - ballRadius - 0.5;
+    const relativeY = (ball.y - (right.y + paddleHeight/2)) / (paddleHeight/2);
+    const maxBounce = Math.PI / 3;
+    const angle = relativeY * maxBounce;
+    const dir = -1; // to left
+    ball.speed = Math.min(13, ball.speed + 0.35);
+    ball.vx = dir * ball.speed * Math.cos(angle);
+    ball.vy = ball.speed * Math.sin(angle);
+    beep(660, 0.03, 0.10, 'square');
+  }
+
+  // Score conditions
+  if (ball.x < -20) {
+    // right scores
+    right.score += 1;
+    updateScoreUI();
+    beep(260, 0.22, 0.18, 'sine');
+    checkWin();
+    if (!winner) resetBall(true);
+    else playing = false;
+  } else if (ball.x > W + 20) {
+    left.score += 1;
+    updateScoreUI();
+    beep(260, 0.22, 0.18, 'sine');
+    checkWin();
+    if (!winner) resetBall(false);
+    else playing = false;
+  }
+}
+
+// Check for winner
+function checkWin() {
+  winTo = parseInt(winToSelect.value, 10);
+  if (left.score >= winTo || right.score >= winTo) {
+    winner = left.score > right.score ? left.name : right.name;
+    showOverlay(winner + ' wins!');
+    startBtn.textContent = 'Start';
+    // celebration beep
+    for (let i=0;i<3;i++){
+      setTimeout(()=>beep(520 + i*80, 0.12, 0.09, 'sine'), i*140);
+    }
+  }
+}
+
+// Rendering
+function drawBackground() {
+  // Dark gradient already in CSS — add soft vignette and center glow
+  ctx.clearRect(0,0,W,H);
+
+  // subtle center glow
+  const g = ctx.createRadialGradient(W/2, H*0.3, 20, W/2, H*0.3, 420);
+  g.addColorStop(0, 'rgba(255,255,255,0.02)');
+  g.addColorStop(1, 'rgba(255,255,255,0.00)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+
+  // dashed center net
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  const netX = W/2 - centerLineWidth/2;
+  for (let y=12; y<H; y += netDash+8) {
+    ctx.fillRect(netX, y, centerLineWidth, netDash);
+  }
+}
+
+function drawPaddle(x,y,side='left') {
+  // rounded paddle with gradient
+  const grad = ctx.createLinearGradient(x, y, x, y + paddleHeight);
+  grad.addColorStop(0, 'rgba(255,255,255,0.06)');
+  grad.addColorStop(1, 'rgba(255,255,255,0.02)');
+  ctx.fillStyle = grad;
+  roundRect(ctx, x, y, paddleWidth, paddleHeight, paddleRadius);
+  ctx.fill();
+
+  // accent stripe
+  ctx.fillStyle = side === 'left' ? 'rgba(255,209,102,0.14)' : 'rgba(6,214,160,0.14)';
+  roundRect(ctx, x+2, y+4, paddleWidth-4, paddleHeight-8, paddleRadius/1.6);
+  ctx.fill();
+
+  // subtle shadow
+  ctx.save();
+  ctx.globalAlpha = 0.06;
+  ctx.fillStyle = '#000';
+  roundRect(ctx, x+1, y + paddleHeight - 10, paddleWidth-2, 6, 4);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBall() {
+  // drop shadow
+  ctx.beginPath();
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.ellipse(ball.x + 6, ball.y + 8, ballRadius*0.9, ballRadius*0.6, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // glowing ball with ring
+  const grad = ctx.createRadialGradient(ball.x - 4, ball.y - 4, 2, ball.x+6, ball.y+6, ballRadius*1.8);
+  grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  grad.addColorStop(0.2, 'rgba(255,255,255,0.6)');
+  grad.addColorStop(0.7, 'rgba(6,214,160,0.12)');
+  grad.addColorStop(1, 'rgba(6,214,160,0.02)');
+  ctx.beginPath();
+  ctx.fillStyle = grad;
+  ctx.arc(ball.x, ball.y, ballRadius, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.arc(ball.x, ball.y, ballRadius+1, 0, Math.PI*2);
+  ctx.stroke();
+}
+
+function roundRect(c, x, y, w, h, r) {
+  const min = Math.min(w/2, h/2);
+  if (r > min) r = min;
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+// Main draw loop
+function render() {
+  drawBackground();
+
+  // scores (large, subtle)
+  ctx.font = '700 46px "Segoe UI", Roboto, Arial';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillText(left.score, W*0.35, 76);
+  ctx.fillText(right.score, W*0.65, 76);
+
+  // paddles and ball
+  drawPaddle(left.x, left.y, 'left');
+  drawPaddle(right.x, right.y, 'right');
+  drawBall();
+
+  // top-left small labels
+  ctx.font = '700 14px "Segoe UI", Roboto';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillText(left.name, 22, 36);
+  ctx.textAlign = 'right';
+  ctx.fillText(right.name, W - 22, 36);
+
+  // win to label
+  ctx.textAlign = 'center';
+  ctx.font = '600 12px "Segoe UI", Roboto';
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fillText('First to ' + winToSelect.value + ' wins', W/2, 36);
+}
+
+// Game loop
+let lastTime = performance.now();
+function gameLoop(now) {
+  const dt = (now - lastTime) / 16.666; // approx frames normalized
+  lastTime = now;
+
+  update(dt);
+  render();
+
+  requestAnimationFrame(gameLoop);
+}
+requestAnimationFrame(gameLoop);
+
+// Overlay show/hide
+function showOverlay(message) {
+  overlay.style.pointerEvents = 'auto';
+  centerCard.querySelector('h2').textContent = message || 'Paused';
+  centerCard.querySelector('p').style.display = message ? 'none' : 'block';
+  overlay.style.display = 'grid';
+}
+function hideOverlay() {
+  overlay.style.pointerEvents = 'none';
+  overlay.style.display = 'none';
+  centerCard.querySelector('p').style.display = 'block';
+}
+
+// start with overlay visible
+showOverlay();
+
+// initial ball
+resetBall(true);
+
+// Touch controls: create invisible zones (left/right halves, top/bottom)
+(function createTouchZones(){
+  const zones = document.getElementById('touchZones');
+  zones.innerHTML = '';
+  // We'll create 4 transparent zones
+  const leftTop = document.createElement('div');
+  const leftBottom = document.createElement('div');
+  const rightTop = document.createElement('div');
+  const rightBottom = document.createElement('div');
+  const commonStyle = {
+    position:'absolute', width:'50%', height:'50%', top:'0', left:'0',
+    opacity:0, zIndex: 30
+  };
+  Object.assign(leftTop.style, commonStyle);
+  leftTop.style.left = '0'; leftTop.style.top = '0';
+  Object.assign(leftBottom.style, commonStyle);
+  leftBottom.style.left = '0'; leftBottom.style.top = '50%';
+  Object.assign(rightTop.style, commonStyle);
+  rightTop.style.left = '50%'; rightTop.style.top = '0';
+  Object.assign(rightBottom.style, commonStyle);
+  rightBottom.style.left = '50%'; rightBottom.style.top = '50%';
+  zones.appendChild(leftTop); zones.appendChild(leftBottom);
+  zones.appendChild(rightTop); zones.appendChild(rightBottom);
+
+  // On touchstart or touchmove, set paddle vy, and on touchend stop
+  const touchMoveStart = (paddle, dir) => {
+    if (!playing) startGame();
+    if (dir === 'up') paddle.vy = -6.5;
+    else paddle.vy = 6.5;
+  };
+  const touchStop = (paddle) => { paddle.vy = 0; };
+
+  function bindZone(el, paddle, dir) {
+    el.addEventListener('touchstart', (e)=>{ e.preventDefault(); touchMoveStart(paddle,dir); });
+    el.addEventListener('touchmove', (e)=>{ e.preventDefault(); });
+    el.addEventListener('touchend', (e)=>{ e.preventDefault(); touchStop(paddle); });
+    el.addEventListener('mousedown', (e)=>{ e.preventDefault(); touchMoveStart(paddle,dir); });
+    el.addEventListener('mouseup', (e)=>{ e.preventDefault(); touchStop(paddle); });
+    el.addEventListener('mouseleave', (e)=>{ e.preventDefault(); touchStop(paddle); });
+  }
+  bindZone(leftTop, left, 'up');
+  bindZone(leftBottom, left, 'down');
+  bindZone(rightTop, right, 'up');
+  bindZone(rightBottom, right, 'down');
+})();
+
+// Ensure canvas adapts to CSS size (optional: high-dpi scaling)
+(function adaptCanvasDPI(){
+  function adapt(){
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    const w = Math.round(rect.width * ratio);
+    const h = Math.round(rect.height * ratio);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      W = canvas.width; H = canvas.height;
+      // reposition paddles and ball proportionally (simple approach)
+      left.x = 32 * ratio;
+      right.x = W - 32 * ratio - paddleWidth;
+      left.y = Math.max(6, Math.min(H - paddleHeight - 6, left.y));
+      right.y = Math.max(6, Math.min(H - paddleHeight - 6, right.y));
+      ball.x = W/2; ball.y = H/2;
+      // adjust values used for drawing
+    }
+  }
+  adapt();
+  window.addEventListener('resize', adapt);
+})();
+
+// small UX: update start button label on pause/resume
+(function initUI(){
+  startBtn.textContent = 'Start';
+  updateScoreUI();
+})();
+</script>
+</body>
+</html>
